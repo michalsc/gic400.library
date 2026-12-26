@@ -144,6 +144,24 @@ static int gic400_parse_devicetree(struct GIC_Base *gicBase)
 
     APTR DeviceTreeBase = OpenResource((CONST_STRPTR)"devicetree.resource");
 
+    /* Check BCM2712 (Pi 5 / CM5) pre-mapped GIC-400 node first */
+    APTR pi5_key = DT_OpenKey((CONST_STRPTR) "/emu68/bcm2712-gic400");
+    if (pi5_key != NULL)
+    {
+        APTR reg_p = DT_FindProperty(pi5_key, (CONST_STRPTR) "reg");
+        const ULONG *reg = reg_p ? DT_GetPropValue(reg_p) : NULL;
+        ULONG reg_len = reg_p ? DT_GetPropLen(reg_p) : 0;
+        DT_CloseKey(pi5_key);
+        if (reg != NULL && reg_len >= 4 * sizeof(ULONG))
+        {
+            gicBase->gic_base_distributor = (APTR)(ULONG)reg[0];
+            gicBase->gic_base_cpuif = (APTR)(ULONG)reg[2];
+            DINFO(Kprintf("[gic] %s: BCM2712 GICD=%08lx GICC=%08lx\n",
+                          (ULONG)__func__, (ULONG)gicBase->gic_base_distributor, (ULONG)gicBase->gic_base_cpuif));
+            return 0;
+        }
+    }
+
     APTR root_key = DT_OpenKey((CONST_STRPTR) "/");
     if (root_key == NULL)
     {
